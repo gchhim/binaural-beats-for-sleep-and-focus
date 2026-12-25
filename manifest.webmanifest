@@ -1,0 +1,16 @@
+{
+  "name": "Binaural beats for sleep and focus",
+  "short_name": "Binaural",
+  "description": "Binaural beat player with five generated music tracks for sleep, winding down, calm, study and focus.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0f1d",
+  "theme_color": "#0c0f1d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

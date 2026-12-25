@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Binaural beat player</title>
 <meta name="claude:search" content="A binaural beat player with five generated ambient music tracks, one each for deep sleep, winding down, calm alertness, memory and study, and focus. Pick a track, press play with headphones on, and adjust the beat frequency, carrier pitch, music, noise and a sleep timer. Dark night-time interface with a waveform display. Also known as a brainwave entrainment or isochronic-style tone generator.">
+<meta name="theme-color" content="#0c0f1d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Schibsted+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
@@ -531,6 +535,7 @@ async function play(){
   audio.token++;
   state.playing = true;
   applyTones(true); applyNoise(); scheduleFade(true);
+  mediaSession(true);
   renderTransport();
   loadMusic();
 }
@@ -539,6 +544,7 @@ function stop(){
   state.playing = false; audio.glide = null;
   const a = audio, c = a.ctx, now = c.currentTime, t = ++a.token;
   a.musicToken++; state.composing = false;
+  mediaSession(false);
   a.fade.gain.cancelScheduledValues(now);
   a.fade.gain.setValueAtTime(a.fade.gain.value, now);
   a.fade.gain.linearRampToValueAtTime(0, now + .6);
@@ -559,6 +565,44 @@ function testEar(side){
     setTimeout(() => { if (!state.playing && audio.token === t) c.suspend(); }, 1100);
   }).catch(() => {});
 }
+
+/* ---------- phone support ----------
+   A silent, looping media element runs alongside the generated sound. It gives the phone a media
+   notification with a pause button and keeps playback alive when the screen is off. If the phone
+   pauses it (a call, headphones unplugged), the player stops too. */
+let silentEl = null;
+function silentUrl(){
+  const sr = 8000, n = sr * 10, b = new Uint8Array(44 + n), v = new DataView(b.buffer);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  b.fill(128, 44);
+  return URL.createObjectURL(new Blob([b], {type:'audio/wav'}));
+}
+function mediaSession(on){
+  try {
+    if (on){
+      if (!silentEl){
+        silentEl = new Audio(silentUrl()); silentEl.loop = true;
+        silentEl.addEventListener('pause', () => { if (state.playing) stop(); });
+      }
+      silentEl.play().catch(() => {});
+    } else if (silentEl) silentEl.pause();
+    const ms = navigator.mediaSession; if (!ms) return;
+    const t = TRACKS[state.track];
+    ms.metadata = new MediaMetadata({title:t.name, artist:`${t.goal} · ${t.beat} Hz`, album:'Binaural beats',
+      artwork:[{src:'icons/icon-512.png', sizes:'512x512', type:'image/png'}]});
+    ms.playbackState = on ? 'playing' : 'paused';
+  } catch (e) {}
+}
+try {
+  navigator.mediaSession.setActionHandler('play', () => { if (!state.playing) play(); });
+  navigator.mediaSession.setActionHandler('pause', () => stop());
+  navigator.mediaSession.setActionHandler('stop', () => stop());
+} catch (e) {}
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol))
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
 /* ---------- interface ---------- */
 const fmt = (x, d = 1) => x.toFixed(d);
@@ -614,7 +658,7 @@ function renderTransport(){
 function selectTrack(i){
   state.track = i; state.beat = TRACKS[i].beat; state.carrier = TRACKS[i].carrier;
   renderTrack(); renderSliders(); persist();
-  if (state.playing){ applyTones(true); applyNoise(); loadMusic(); }
+  if (state.playing){ applyTones(true); applyNoise(); mediaSession(true); loadMusic(); }
   renderReadout(); renderStatus();
 }
 
